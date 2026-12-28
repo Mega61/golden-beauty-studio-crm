@@ -94,3 +94,15 @@ test('the visit that took the 15% belongs to the redeemed card: the Golden Rosé
   const next = { id: 'n', stamps: 0, campaignId: 'main', history: [tx('issued', 0, 70)] };
   assert.equal(planStamps([old, roseDone, next], 16, cs)!.target, 1);
 });
+
+test('full card kept for later (another promo won): visits land on the Golden Rosé, the 15% visit later does not', () => {
+  const MAIN15 = { ...MAIN, rewardName: '15% en tu siguiente servicio' };
+  const ROSE = { id: 'rose', isEnabled: true, totalStamps: 8, bonusStamps: 2, rewardName: 'kit sorpresa' };
+  const cs = [MAIN15, ROSE];
+  const full = { id: 'o', stamps: 8, campaignId: 'main', history: [tx('issued', 0, 1)] };
+  const rose = { id: 'r', stamps: 2, campaignId: 'rose', history: [tx('issued', 2, 50)] };
+  // 9th visit with a bigger promo: the old card is still full and active, the visit goes to the Rosé.
+  assert.equal(planStamps([full, rose], 9, cs)!.target, 3);
+  // 10th visit uses the 15% and redeems the old card: no new stamp.
+  assert.equal(planStamps([{ ...full, status: 'Redeemed' }, { ...rose, stamps: 3 }], 10, cs)!.target, 3);
+});
