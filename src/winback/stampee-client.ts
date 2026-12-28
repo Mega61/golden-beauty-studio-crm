@@ -33,6 +33,8 @@ export interface StampeeCampaign {
   totalStamps?: number;
   /** Stamps a new card on this campaign starts with (welcome gift). */
   bonusStamps?: number;
+  /** "15% en tu siguiente servicio", "kit sorpresa"… */
+  rewardName?: string | null;
 }
 
 function cfg(): { base: string; key: string } | null {

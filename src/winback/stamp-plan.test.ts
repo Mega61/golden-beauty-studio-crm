@@ -76,3 +76,21 @@ test('main campaign: env pin, single enabled, then the one holding most cards', 
   assert.equal(pickMainCampaign(campaigns, undefined, counts)!.id, 'main');
   assert.equal(pickMainCampaign(campaigns, undefined, new Map())?.id, undefined);
 });
+
+test('the visit that took the 15% belongs to the redeemed card: the Golden Rosé keeps only its gift', () => {
+  const MAIN15 = { ...MAIN, rewardName: '15% en tu siguiente servicio' };
+  const ROSE = { id: 'rose', isEnabled: true, totalStamps: 8, bonusStamps: 2, rewardName: 'kit sorpresa' };
+  const cs = [MAIN15, ROSE];
+  const old = { id: 'o', status: 'Redeemed', stamps: 8, campaignId: 'main', history: [tx('issued', 0, 1)] };
+  const rose = { id: 'r', stamps: 2, campaignId: 'rose', history: [tx('issued', 2, 50)] };
+  // 8 visits filled the card, the 9th took the 15%: still 2 (the gift).
+  assert.equal(planStamps([old, rose], 9, cs)!.target, 2);
+  // The next visit is the Golden Rosé's first stamp.
+  assert.equal(planStamps([old, rose], 10, cs)!.target, 3);
+  // Redeemed with the button, client not back yet: the gift is never eaten.
+  assert.equal(planStamps([old, rose], 8, cs)!.target, 2);
+  // A redeemed kit card owns no extra visit.
+  const roseDone = { id: 'rd', status: 'Redeemed', stamps: 8, campaignId: 'rose', history: [tx('issued', 2, 60)] };
+  const next = { id: 'n', stamps: 0, campaignId: 'main', history: [tx('issued', 0, 70)] };
+  assert.equal(planStamps([old, roseDone, next], 16, cs)!.target, 1);
+});
