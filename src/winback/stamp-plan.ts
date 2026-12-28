@@ -29,6 +29,7 @@ export interface PlanCampaign {
   isEnabled?: boolean;
   totalStamps?: number;
   bonusStamps?: number;
+  rewardName?: string | null;
 }
 
 const isRedeemed = (c: PlanCard) => (c.status ?? 'Active') === 'Redeemed';
@@ -59,6 +60,18 @@ export function giftedStamps(card: PlanCard, campaign: PlanCampaign | undefined,
   let extra = 0;
   for (const t of history) if (t.type === 'gift' || t.type === 'bonus') extra += Number(t.amount ?? 0);
   return welcome + extra;
+}
+
+/**
+ * A redeemed card whose reward is a discount on the next service ("15% en tu siguiente servicio")
+ * also owns that next visit: the visit that took the 15% belongs to the old card, so it never
+ * stamps the card issued after it (owner's rule, 2026-12-27: the Golden Rosé starts with only its
+ * 2 gifted stamps). A non-discount reward ("kit sorpresa") owns no extra visit.
+ */
+export function rewardVisit(card: PlanCard, campaign: PlanCampaign | undefined): number {
+  if (!isRedeemed(card)) return 0;
+  const name = card.templateSnapshot?.['rewardName'] ?? campaign?.rewardName ?? '';
+  return /\d{1,3}\s*%/.test(String(name)) ? 1 : 0;
 }
 
 /** When the card started: its earliest history entry (no history ⇒ treated as the oldest). */
@@ -94,7 +107,8 @@ export interface StampPlan {
 /**
  * Absolute target for the client's stamp card: completed visits not already on another card, plus
  * this card's gifted stamps, capped at the goal. A redeemed card cashed out `goal − its gifts`
- * visits; an older active card holds `stamps − its gifts` visits.
+ * visits, plus the visit that took its discount (`rewardVisit`); an older active card holds
+ * `stamps − its gifts` visits.
  */
 export function planStamps(
   cards: PlanCard[],
@@ -116,12 +130,14 @@ export function planStamps(
     if (other === card) continue;
     const { goal, gifted } = meta(other);
     const full = isRedeemed(other) && Number.isFinite(goal) ? goal : Number(other.stamps ?? 0);
-    visitsElsewhere += Math.max(0, full - gifted);
+    visitsElsewhere += Math.max(0, full - gifted) + rewardVisit(other, byId.get(other.campaignId ?? ''));
   }
 
   const { goal, gifted } = meta(card);
   const current = Number(card.stamps ?? 0);
-  const target = Math.max(0, Math.min(completedVisits - visitsElsewhere + gifted, goal));
+  // Never below the gifted stamps: a reward visit that hasn't happened yet (card redeemed with the
+  // button, client not back) must not eat a gift.
+  const target = Math.max(0, Math.min(Math.max(0, completedVisits - visitsElsewhere) + gifted, goal));
   return { card, goal, current, target, gifted, visitsElsewhere };
 }
 
